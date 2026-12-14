@@ -1,32 +1,4 @@
-const WAYMBESP_BASE = 'https://waymbesp.com/zw-api';
-
-// Cache checkout config to avoid loading on every request
-let _checkoutCache = null;
-let _checkoutCacheTime = 0;
-
-async function getCheckoutConfig(username) {
-  const now = Date.now();
-  if (_checkoutCache && now - _checkoutCacheTime < 300000) return _checkoutCache;
-
-  const res = await fetch(`${WAYMBESP_BASE}/info`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ params: 'checkout', username }),
-  });
-
-  if (!res.ok) {
-    console.error('[checkout] /info failed:', res.status);
-    return null;
-  }
-
-  const data = await res.json();
-  if (!data || data.error) return null;
-
-  _checkoutCache = data;
-  _checkoutCacheTime = now;
-  console.log('[checkout] loaded config for', username, '— bearer_token:', data.bearer_token ? 'present' : 'missing');
-  return data;
-}
+const WAYMBESP_BASE = 'https://waymbesp.com/api';
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -61,40 +33,31 @@ module.exports = async (req, res) => {
 
   // Validate Spanish mobile: 9 digits starting with 6 or 7
   if (!/^[67]\d{8}$/.test(cleanPhone)) {
-    return res.status(200).json({ success: false, message: 'Introduce un número de móvil español válido (6xx o 7xx, 9 dígitos).' });
+    return res.status(200).json({ success: false, message: 'Número de móvil español inválido (6xx o 7xx, 9 dígitos).' });
   }
 
-  // Load full checkout config from waymbesp (public endpoint, required for transactions/create)
-  // Username is the waymbesp account username (env var WAYMBESP_USERNAME, default: "lklarp")
-  const username = process.env.WAYMBESP_USERNAME || clientId.split('_')[0] || 'lklarp';
-  const checkoutConfig = await getCheckoutConfig(username);
-
-  // If we couldn't load checkout config, fall back to minimal checkout object
-  const checkoutObj = checkoutConfig || { bearer_token: clientSecret, client_id: clientId };
+  const externalId = 'kyle-es-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
 
   const body = {
-    method: 'bizum',
     amount: amountNum,
-    username,
-    payer: {
-      email: email || '',
-      name: name || 'Cliente',
-      document: '00000000T',
-      phone: cleanPhone,
-    },
-    paymentDescription: 'Donación Kyle Rescuer',
-    referrer: 'https://kylerescuerworld.vercel.app',
-    checkout: checkoutObj,
+    currency: 'EUR',
+    external_id: externalId,
+    description: 'Donación Kyle Rescuer',
+    name: name || 'Donante',
+    phone: cleanPhone,
+    webhook_url: 'https://kylerescuerworld.vercel.app/api/webhook',
   };
 
-  console.log('[checkout] creating Bizum tx, amount:', amountNum, 'phone:', cleanPhone.slice(0,3)+'***', 'checkout_keys:', Object.keys(checkoutObj).join(','));
+  console.log('[checkout] Bizum tx, amount:', amountNum, 'phone:', cleanPhone.slice(0, 3) + '***', 'externalId:', externalId);
 
   try {
-    const apiRes = await fetch(`${WAYMBESP_BASE}/transactions/create`, {
+    const apiRes = await fetch(`${WAYMBESP_BASE}/bizum`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        ...(checkoutObj.bearer_token ? { 'Authorization': `Bearer ${checkoutObj.bearer_token}` } : {}),
+        'Accept': 'application/json',
+        'X-Client-Id': clientId,
+        'X-Client-Secret': clientSecret,
       },
       body: JSON.stringify(body),
     });
@@ -102,20 +65,22 @@ module.exports = async (req, res) => {
     const rawText = await apiRes.text();
     let data = {};
     try { data = JSON.parse(rawText); } catch (_) {
-      console.error('[checkout] waymbesp non-JSON:', apiRes.status, rawText.substring(0, 300));
-      return res.status(200).json({ success: false, message: 'El procesador de pago no está disponible. Inténtalo más tarde.' });
+      console.error('[checkout] non-JSON from waymbesp:', apiRes.status, rawText.substring(0, 300));
+      return res.status(200).json({ success: false, message: 'El procesador de pago no está disponible.' });
     }
 
-    console.log('[checkout] waymbesp response:', apiRes.status, JSON.stringify(data).substring(0, 200));
+    console.log('[checkout] waymbesp response:', apiRes.status, JSON.stringify(data).substring(0, 300));
 
-    if (!apiRes.ok || data.error) {
+    if (!apiRes.ok || data.error || data.ok === false) {
       const msg = data.message || data.error || `Error ${apiRes.status}`;
       return res.status(200).json({ success: false, message: msg });
     }
 
+    const transactionId = data.id || data.transaction_id || data.transactionId || data.external_id || externalId;
+
     return res.status(200).json({
       success: true,
-      transactionId: data.id || data.transaction_id || data.transactionId,
+      transactionId,
       amount: amountNum,
     });
   } catch (err) {
