@@ -49,8 +49,8 @@ module.exports = async (req, res) => {
 
     const data = await apiRes.json();
 
-    if (!apiRes.ok || data.ok === false) {
-      const msg = data.message || data.error_code || 'Failed to process payment.';
+    if (!apiRes.ok || data.ok === false || data.success === false) {
+      const msg = data.message || data.error || data.error_code || `API error ${apiRes.status}`;
       console.error('[checkout] waymbesp error:', apiRes.status, JSON.stringify(data));
       return res.status(200).json({ success: false, message: msg });
     }
