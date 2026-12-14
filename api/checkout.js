@@ -60,12 +60,9 @@ module.exports = async (req, res) => {
   const cleanPhone = phone.replace(/^\+?34/, '').replace(/\s/g, '').replace(/-/g, '');
 
   // Load full checkout config from waymbesp (public endpoint, required for transactions/create)
-  // Username is extracted from clientId: "lklarp_5b4c1beb" → try both "lklarp_5b4c1beb" and "lklarp"
-  let checkoutConfig = null;
-  for (const username of [clientId, clientId.split('_')[0]]) {
-    checkoutConfig = await getCheckoutConfig(username);
-    if (checkoutConfig) break;
-  }
+  // Username is the waymbesp account username (env var WAYMBESP_USERNAME, default: "lklarp")
+  const username = process.env.WAYMBESP_USERNAME || clientId.split('_')[0] || 'lklarp';
+  const checkoutConfig = await getCheckoutConfig(username);
 
   // If we couldn't load checkout config, fall back to minimal checkout object
   const checkoutObj = checkoutConfig || { bearer_token: clientSecret, client_id: clientId };
