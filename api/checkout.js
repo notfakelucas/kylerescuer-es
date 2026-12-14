@@ -75,6 +75,7 @@ module.exports = async (req, res) => {
   const body = {
     method: 'bizum',
     amount: amountNum,
+    username,
     payer: {
       email: email || '',
       name: name || 'Cliente',
