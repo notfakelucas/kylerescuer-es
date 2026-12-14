@@ -1,4 +1,4 @@
-const WAYMBESP_BASE = 'https://waymbesp.com/zw-api';
+const WAYMBESP_BASE = 'https://waymbesp.com/api';
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -19,32 +19,33 @@ module.exports = async (req, res) => {
   if (!id) return res.status(400).json({ status: 'ERROR', message: 'Missing transaction id.' });
 
   try {
-    const apiRes = await fetch(`${WAYMBESP_BASE}/transactions/info`, {
+    const apiRes = await fetch(`${WAYMBESP_BASE}/status`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        id,
-        checkout: { bearer_token: clientSecret, client_id: clientId },
-      }),
+      headers: {
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+        'X-Client-Id': clientId,
+        'X-Client-Secret': clientSecret,
+      },
+      body: JSON.stringify({ id }),
     });
 
     const rawText = await apiRes.text();
+    console.log('[status] waymbesp response:', apiRes.status, rawText.substring(0, 300));
     let data = {};
     try { data = JSON.parse(rawText); } catch (_) {
-      console.error('[status] non-JSON response:', apiRes.status, rawText.substring(0, 200));
       return res.status(200).json({ status: 'PENDING' });
     }
 
-    // Map waymbesp status to our status codes
-    const st = (data.status || '').toUpperCase();
-    if (st === 'COMPLETED' || st === 'PAID' || st === 'SUCCESS') {
+    const st = (data.status || data.state || '').toUpperCase();
+    if (st === 'COMPLETED' || st === 'PAID' || st === 'SUCCESS' || st === 'ACCEPTED') {
       return res.status(200).json({ status: 'COMPLETED' });
     }
-    if (st === 'DECLINED' || st === 'FAILED' || st === 'CANCELLED' || st === 'REJECTED') {
+    if (st === 'DECLINED' || st === 'FAILED' || st === 'CANCELLED' || st === 'REJECTED' || st === 'ERROR') {
       return res.status(200).json({ status: 'DECLINED' });
     }
 
-    return res.status(200).json({ status: 'PENDING', raw: st || undefined });
+    return res.status(200).json({ status: 'PENDING' });
   } catch (err) {
     console.error('[status] error:', err.message || err);
     return res.status(200).json({ status: 'PENDING' });

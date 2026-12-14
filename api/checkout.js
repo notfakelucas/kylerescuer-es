@@ -51,7 +51,7 @@ module.exports = async (req, res) => {
   console.log('[checkout] Bizum tx, amount:', amountNum, 'phone:', cleanPhone.slice(0, 3) + '***', 'externalId:', externalId);
 
   try {
-    const apiRes = await fetch(`${WAYMBESP_BASE}/bizum`, {
+    const apiRes = await fetch(`${WAYMBESP_BASE}/cashin`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
