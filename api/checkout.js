@@ -51,7 +51,7 @@ module.exports = async (req, res) => {
     let data = {};
     try { data = JSON.parse(rawText); } catch (_) {
       console.error('[checkout] waymbesp non-JSON response:', apiRes.status, rawText.substring(0, 500));
-      return res.status(200).json({ success: false, message: `waymbesp HTTP ${apiRes.status}: ${rawText.substring(0, 200)}` });
+      return res.status(200).json({ success: false, message: 'El procesador de pago no está disponible en este momento. Por favor, inténtalo más tarde.' });
     }
 
     if (!apiRes.ok || data.ok === false || data.success === false) {
