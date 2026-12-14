@@ -65,7 +65,8 @@ module.exports = async (req, res) => {
       transactionId: data.transaction_id,
     });
   } catch (err) {
-    console.error('[checkout] fetch error:', err);
-    return res.status(500).json({ success: false, message: 'Communication error with payment processor.' });
+    console.error('[checkout] fetch error:', err.message || err);
+    const msg = err.message && err.message.includes('fetch') ? 'No se pudo conectar con el procesador de pago.' : (err.message || 'Error de conexión.');
+    return res.status(200).json({ success: false, message: msg });
   }
 };
