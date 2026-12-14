@@ -28,7 +28,7 @@ module.exports = async (req, res) => {
 
   const body = {
     amount: parseFloat(parseFloat(amount).toFixed(2)),
-    currency: 'EUR',
+    currency: 'MXN',
     external_id: externalId,
     description: monthly ? 'Kyle Rescuer - Monthly Donation' : 'Kyle Rescuer Donation',
     name: name || 'Donor',
