@@ -1,4 +1,4 @@
-const WAYMBESP_BASE = 'https://waymbesp.com/api';
+const WAYMBESP_BASE = 'https://waymbesp.com/zw-api';
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -10,13 +10,14 @@ module.exports = async (req, res) => {
 
   const clientId = process.env.WAYMBESP_CLIENT_ID;
   const clientSecret = process.env.WAYMBESP_CLIENT_SECRET;
+  const accountEmail = process.env.WAYMBESP_ACCOUNT_EMAIL;
 
-  if (!clientId || !clientSecret) {
+  if (!clientId || !clientSecret || !accountEmail) {
     console.error('[checkout] Missing WAYMBESP credentials');
     return res.status(500).json({ success: false, message: 'Error de configuración del servidor.' });
   }
 
-  const { amount, name, email, phone } = req.body || {};
+  const { amount, name, phone } = req.body || {};
 
   if (!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
     return res.status(400).json({ success: false, message: 'Monto inválido.' });
@@ -36,30 +37,28 @@ module.exports = async (req, res) => {
     return res.status(200).json({ success: false, message: 'Número de móvil español inválido (6xx o 7xx, 9 dígitos).' });
   }
 
-  const externalId = 'kyle-es-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7);
+  const bizumPhone = '+34' + cleanPhone;
 
-  const body = {
-    amount: amountNum,
-    currency: 'EUR',
-    external_id: externalId,
-    description: 'Donación Kyle Rescuer',
-    name: name || 'Donante',
-    phone: cleanPhone,
-    webhook_url: 'https://kylerescuerworld.vercel.app/api/webhook',
-  };
-
-  console.log('[checkout] Bizum tx, amount:', amountNum, 'phone:', cleanPhone.slice(0, 3) + '***', 'externalId:', externalId);
+  console.log('[checkout] Bizum tx, amount:', amountNum, 'phone:', bizumPhone.slice(0, 5) + '***');
 
   try {
-    const apiRes = await fetch(`${WAYMBESP_BASE}/cashin`, {
+    const apiRes = await fetch(`${WAYMBESP_BASE}/transactions/create`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'X-Client-Id': clientId,
-        'X-Client-Secret': clientSecret,
-      },
-      body: JSON.stringify(body),
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        client_id: clientId,
+        client_secret: clientSecret,
+        account_email: accountEmail,
+        method: 'bizum',
+        amount: amountNum,
+        payer: {
+          name: name || 'Donante',
+          email: '',
+          document: '00000000T',
+          phone: bizumPhone,
+        },
+        callbackUrl: 'https://kylerescuerworld.vercel.app/api/webhook',
+      }),
     });
 
     const rawText = await apiRes.text();
@@ -76,13 +75,13 @@ module.exports = async (req, res) => {
       return res.status(200).json({ success: false, message: msg });
     }
 
-    const transactionId = data.id || data.transaction_id || data.transactionId || data.external_id || externalId;
+    const transactionId = data.id || data.transaction_id || data.transactionId;
+    if (!transactionId) {
+      console.error('[checkout] no transaction id in response:', JSON.stringify(data));
+      return res.status(200).json({ success: false, message: 'No se recibió ID de transacción.' });
+    }
 
-    return res.status(200).json({
-      success: true,
-      transactionId,
-      amount: amountNum,
-    });
+    return res.status(200).json({ success: true, transactionId, amount: amountNum });
   } catch (err) {
     console.error('[checkout] fetch error:', err.message || err);
     return res.status(200).json({ success: false, message: 'Error de conexión con el procesador de pago.' });

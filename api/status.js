@@ -1,4 +1,4 @@
-const WAYMBESP_BASE = 'https://waymbesp.com/api';
+const WAYMBESP_BASE = 'https://waymbesp.com/zw-api';
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -10,8 +10,9 @@ module.exports = async (req, res) => {
 
   const clientId = process.env.WAYMBESP_CLIENT_ID;
   const clientSecret = process.env.WAYMBESP_CLIENT_SECRET;
+  const accountEmail = process.env.WAYMBESP_ACCOUNT_EMAIL;
 
-  if (!clientId || !clientSecret) {
+  if (!clientId || !clientSecret || !accountEmail) {
     return res.status(500).json({ status: 'ERROR', message: 'Server configuration error.' });
   }
 
@@ -19,15 +20,15 @@ module.exports = async (req, res) => {
   if (!id) return res.status(400).json({ status: 'ERROR', message: 'Missing transaction id.' });
 
   try {
-    const apiRes = await fetch(`${WAYMBESP_BASE}/status`, {
+    const apiRes = await fetch(`${WAYMBESP_BASE}/transactions/info`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'X-Client-Id': clientId,
-        'X-Client-Secret': clientSecret,
-      },
-      body: JSON.stringify({ id }),
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify({
+        client_id: clientId,
+        client_secret: clientSecret,
+        account_email: accountEmail,
+        id,
+      }),
     });
 
     const rawText = await apiRes.text();
