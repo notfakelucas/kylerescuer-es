@@ -1,5 +1,33 @@
 const WAYMBESP_BASE = 'https://waymbesp.com/zw-api';
 
+// Cache checkout config to avoid loading on every request
+let _checkoutCache = null;
+let _checkoutCacheTime = 0;
+
+async function getCheckoutConfig(username) {
+  const now = Date.now();
+  if (_checkoutCache && now - _checkoutCacheTime < 300000) return _checkoutCache;
+
+  const res = await fetch(`${WAYMBESP_BASE}/info`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ params: 'checkout', username }),
+  });
+
+  if (!res.ok) {
+    console.error('[checkout] /info failed:', res.status);
+    return null;
+  }
+
+  const data = await res.json();
+  if (!data || data.error) return null;
+
+  _checkoutCache = data;
+  _checkoutCacheTime = now;
+  console.log('[checkout] loaded config for', username, '— bearer_token:', data.bearer_token ? 'present' : 'missing');
+  return data;
+}
+
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'POST, OPTIONS');
@@ -31,22 +59,32 @@ module.exports = async (req, res) => {
 
   const cleanPhone = phone.replace(/^\+?34/, '').replace(/\s/g, '').replace(/-/g, '');
 
+  // Load full checkout config from waymbesp (public endpoint, required for transactions/create)
+  // Username is extracted from clientId: "lklarp_5b4c1beb" → try both "lklarp_5b4c1beb" and "lklarp"
+  let checkoutConfig = null;
+  for (const username of [clientId, clientId.split('_')[0]]) {
+    checkoutConfig = await getCheckoutConfig(username);
+    if (checkoutConfig) break;
+  }
+
+  // If we couldn't load checkout config, fall back to minimal checkout object
+  const checkoutObj = checkoutConfig || { bearer_token: clientSecret, client_id: clientId };
+
   const body = {
     method: 'bizum',
     amount: amountNum,
     payer: {
       email: email || '',
-      name: name || 'Donor',
-      document: '000000000',
+      name: name || 'Cliente',
+      document: '00000000T',
       phone: cleanPhone,
     },
     paymentDescription: 'Donación Kyle Rescuer',
     referrer: 'https://kylerescuerworld.vercel.app',
-    checkout: {
-      bearer_token: clientSecret,
-      client_id: clientId,
-    },
+    checkout: checkoutObj,
   };
+
+  console.log('[checkout] creating Bizum tx, amount:', amountNum, 'phone:', cleanPhone.slice(0,3)+'***', 'checkout_bearer:', !!checkoutObj.bearer_token);
 
   try {
     const apiRes = await fetch(`${WAYMBESP_BASE}/transactions/create`, {
@@ -62,9 +100,10 @@ module.exports = async (req, res) => {
       return res.status(200).json({ success: false, message: 'El procesador de pago no está disponible. Inténtalo más tarde.' });
     }
 
+    console.log('[checkout] waymbesp response:', apiRes.status, JSON.stringify(data).substring(0, 200));
+
     if (!apiRes.ok || data.error) {
       const msg = data.message || data.error || `Error ${apiRes.status}`;
-      console.error('[checkout] waymbesp error:', apiRes.status, JSON.stringify(data));
       return res.status(200).json({ success: false, message: msg });
     }
 
