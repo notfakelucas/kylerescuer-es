@@ -2,7 +2,7 @@
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: POST, OPTIONS');
-header('Access-Control-Allow-Headers', 'Content-Type');
+header('Access-Control-Allow-Headers: Content-Type');
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -72,30 +72,13 @@ curl_close($ch);
 $data = json_decode($response, true);
 
 if ($httpCode >= 200 && $httpCode < 300 && (!isset($data['ok']) || $data['ok'] !== false)) {
-    $clabe       = $data['clabe'] ?? '';
-    $reference   = $data['reference'] ?? $data['request_number'] ?? '';
-    $bankName    = $data['bank_name'] ?? 'STP';
-    $beneficiary = $data['beneficiary'] ?? 'Kyle Rescuer';
-    $finalAmount = $data['amount'] ?? $cleanAmount;
-
-    $qs = http_build_query([
-        'clabe'       => $clabe,
-        'reference'   => $reference,
-        'bank'        => $bankName,
-        'beneficiary' => $beneficiary,
-        'amount'      => $finalAmount,
-    ]);
-    $redirectUrl = $origin . '/thank-you/?' . $qs;
-
     echo json_encode([
         'success'     => true,
-        'url'         => $redirectUrl,
-        'redirectUrl' => $redirectUrl,
-        'clabe'       => $clabe,
-        'reference'   => $reference,
-        'bank_name'   => $bankName,
-        'beneficiary' => $beneficiary,
-        'amount'      => $finalAmount,
+        'clabe'       => $data['clabe'] ?? '',
+        'reference'   => $data['reference'] ?? $data['request_number'] ?? '',
+        'bank_name'   => $data['bank_name'] ?? 'STP',
+        'beneficiary' => $data['beneficiary'] ?? 'Kyle Rescuer',
+        'amount'      => $data['amount'] ?? $cleanAmount,
     ]);
 } else {
     $msg = $data['message'] ?? $data['error_code'] ?? 'Error processing payment.';

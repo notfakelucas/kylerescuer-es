@@ -55,30 +55,13 @@ module.exports = async (req, res) => {
       return res.status(200).json({ success: false, message: msg });
     }
 
-    const clabe = data.clabe || '';
-    const reference = data.reference || data.request_number || '';
-    const bankName = data.bank_name || 'STP';
-    const beneficiary = data.beneficiary || 'Kyle Rescuer';
-    const finalAmount = data.amount || parseFloat(amount);
-
-    const params = new URLSearchParams({
-      clabe,
-      reference,
-      bank: bankName,
-      beneficiary,
-      amount: String(finalAmount),
-    });
-    const redirectUrl = `${origin}/thank-you/?${params.toString()}`;
-
     return res.status(200).json({
       success: true,
-      url: redirectUrl,
-      redirectUrl,
-      clabe,
-      reference,
-      bank_name: bankName,
-      beneficiary,
-      amount: finalAmount,
+      clabe: data.clabe,
+      reference: data.reference || data.request_number,
+      bank_name: data.bank_name || 'STP',
+      beneficiary: data.beneficiary || 'Kyle Rescuer',
+      amount: data.amount || parseFloat(amount),
       transactionId: data.transaction_id,
     });
   } catch (err) {
