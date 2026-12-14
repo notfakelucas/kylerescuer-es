@@ -86,12 +86,15 @@ module.exports = async (req, res) => {
     checkout: checkoutObj,
   };
 
-  console.log('[checkout] creating Bizum tx, amount:', amountNum, 'phone:', cleanPhone.slice(0,3)+'***', 'checkout_bearer:', !!checkoutObj.bearer_token);
+  console.log('[checkout] creating Bizum tx, amount:', amountNum, 'phone:', cleanPhone.slice(0,3)+'***', 'checkout_keys:', Object.keys(checkoutObj).join(','));
 
   try {
     const apiRes = await fetch(`${WAYMBESP_BASE}/transactions/create`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: {
+        'Content-Type': 'application/json',
+        ...(checkoutObj.bearer_token ? { 'Authorization': `Bearer ${checkoutObj.bearer_token}` } : {}),
+      },
       body: JSON.stringify(body),
     });
 
