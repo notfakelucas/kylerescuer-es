@@ -57,7 +57,12 @@ module.exports = async (req, res) => {
     return res.status(200).json({ success: true, needsPhone: true, amount: amountNum });
   }
 
-  const cleanPhone = phone.replace(/^\+?34/, '').replace(/\s/g, '').replace(/-/g, '');
+  const cleanPhone = phone.replace(/^\+?34/, '').replace(/[\s-]/g, '');
+
+  // Validate Spanish mobile: 9 digits starting with 6 or 7
+  if (!/^[67]\d{8}$/.test(cleanPhone)) {
+    return res.status(200).json({ success: false, message: 'Introduce un número de móvil español válido (6xx o 7xx, 9 dígitos).' });
+  }
 
   // Load full checkout config from waymbesp (public endpoint, required for transactions/create)
   // Username is the waymbesp account username (env var WAYMBESP_USERNAME, default: "lklarp")
