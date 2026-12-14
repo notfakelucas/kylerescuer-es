@@ -1,4 +1,4 @@
-const WAYMBESP_BASE = 'https://waymbesp.com/api';
+const WAYMBESP_BASE = 'https://waymbesp.com/zw-api';
 
 module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -13,65 +13,68 @@ module.exports = async (req, res) => {
 
   if (!clientId || !clientSecret) {
     console.error('[checkout] Missing WAYMBESP credentials');
-    return res.status(500).json({ success: false, message: 'Server configuration error.' });
+    return res.status(500).json({ success: false, message: 'Error de configuración del servidor.' });
   }
 
-  const { amount, name, email, phone, monthly = false } = req.body || {};
+  const { amount, name, email, phone } = req.body || {};
 
   if (!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
-    return res.status(400).json({ success: false, message: 'Invalid donation amount.' });
+    return res.status(400).json({ success: false, message: 'Monto inválido.' });
   }
 
-  const externalId = `kyle-es-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const origin = req.headers['origin'] ||
-    (req.headers['referer'] ? new URL(req.headers['referer']).origin : 'https://donate.kylerescuer.org');
+  const amountNum = parseFloat(parseFloat(amount).toFixed(2));
+
+  // No phone → signal frontend to show Bizum phone input form
+  if (!phone || phone.replace(/\D/g, '').length < 9) {
+    return res.status(200).json({ success: true, needsPhone: true, amount: amountNum });
+  }
+
+  const cleanPhone = phone.replace(/^\+?34/, '').replace(/\s/g, '').replace(/-/g, '');
 
   const body = {
-    amount: parseFloat(parseFloat(amount).toFixed(2)),
-    currency: 'MXN',
-    external_id: externalId,
-    description: monthly ? 'Kyle Rescuer - Monthly Donation' : 'Kyle Rescuer Donation',
-    name: name || 'Donor',
-    webhook_url: `${origin}/api/webhook`,
+    method: 'bizum',
+    amount: amountNum,
+    payer: {
+      email: email || '',
+      name: name || 'Donor',
+      document: '000000000',
+      phone: cleanPhone,
+    },
+    paymentDescription: 'Donación Kyle Rescuer',
+    referrer: 'https://kylerescuerworld.vercel.app',
+    checkout: {
+      bearer_token: clientSecret,
+      client_id: clientId,
+    },
   };
 
   try {
-    const apiRes = await fetch(`${WAYMBESP_BASE}/cashin`, {
+    const apiRes = await fetch(`${WAYMBESP_BASE}/transactions/create`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        'X-Client-Id': clientId,
-        'X-Client-Secret': clientSecret,
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
 
     const rawText = await apiRes.text();
     let data = {};
     try { data = JSON.parse(rawText); } catch (_) {
-      console.error('[checkout] waymbesp non-JSON response:', apiRes.status, rawText.substring(0, 500));
-      return res.status(200).json({ success: false, message: 'El procesador de pago no está disponible en este momento. Por favor, inténtalo más tarde.' });
+      console.error('[checkout] waymbesp non-JSON:', apiRes.status, rawText.substring(0, 300));
+      return res.status(200).json({ success: false, message: 'El procesador de pago no está disponible. Inténtalo más tarde.' });
     }
 
-    if (!apiRes.ok || data.ok === false || data.success === false) {
-      const msg = data.message || data.error || data.error_code || `API error ${apiRes.status}`;
+    if (!apiRes.ok || data.error) {
+      const msg = data.message || data.error || `Error ${apiRes.status}`;
       console.error('[checkout] waymbesp error:', apiRes.status, JSON.stringify(data));
       return res.status(200).json({ success: false, message: msg });
     }
 
     return res.status(200).json({
       success: true,
-      clabe: data.clabe,
-      reference: data.reference || data.request_number,
-      bank_name: data.bank_name || 'STP',
-      beneficiary: data.beneficiary || 'Kyle Rescuer',
-      amount: data.amount || parseFloat(amount),
-      transactionId: data.transaction_id,
+      transactionId: data.id || data.transaction_id || data.transactionId,
+      amount: amountNum,
     });
   } catch (err) {
     console.error('[checkout] fetch error:', err.message || err);
-    const msg = err.message && err.message.includes('fetch') ? 'No se pudo conectar con el procesador de pago.' : (err.message || 'Error de conexión.');
-    return res.status(200).json({ success: false, message: msg });
+    return res.status(200).json({ success: false, message: 'Error de conexión con el procesador de pago.' });
   }
 };
