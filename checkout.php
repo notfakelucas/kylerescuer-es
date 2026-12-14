@@ -44,7 +44,7 @@ $origin = $scheme . '://' . $host;
 
 $payload = json_encode([
     'amount'      => $cleanAmount,
-    'currency'    => 'MXN',
+    'currency'    => 'EUR',
     'external_id' => $externalId,
     'description' => $monthly ? 'Kyle Rescuer - Monthly Donation' : 'Kyle Rescuer Donation',
     'name'        => $name ?: 'Donor',
