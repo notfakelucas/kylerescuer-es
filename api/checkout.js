@@ -6,7 +6,7 @@ module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Method not allowed' });
+  if (req.method !== 'POST') return res.status(405).json({ success: false, message: 'Método no permitido' });
 
   const clientId = process.env.WAYMBESP_CLIENT_ID;
   const clientSecret = process.env.WAYMBESP_CLIENT_SECRET;
@@ -20,7 +20,7 @@ module.exports = async (req, res) => {
   const { amount, name, phone } = req.body || {};
 
   if (!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
-    return res.status(400).json({ success: false, message: 'Monto inválido.' });
+    return res.status(400).json({ success: false, message: 'Importe no válido.' });
   }
 
   const amountNum = parseFloat(parseFloat(amount).toFixed(2));

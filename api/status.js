@@ -6,18 +6,18 @@ module.exports = async (req, res) => {
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
 
   if (req.method === 'OPTIONS') return res.status(204).end();
-  if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
+  if (req.method !== 'POST') return res.status(405).json({ error: 'Método no permitido' });
 
   const clientId = process.env.WAYMBESP_CLIENT_ID;
   const clientSecret = process.env.WAYMBESP_CLIENT_SECRET;
   const accountEmail = process.env.WAYMBESP_ACCOUNT_EMAIL;
 
   if (!clientId || !clientSecret || !accountEmail) {
-    return res.status(500).json({ status: 'ERROR', message: 'Server configuration error.' });
+    return res.status(500).json({ status: 'ERROR', message: 'Error de configuración del servidor.' });
   }
 
   const { id } = req.body || {};
-  if (!id) return res.status(400).json({ status: 'ERROR', message: 'Missing transaction id.' });
+  if (!id) return res.status(400).json({ status: 'ERROR', message: 'Falta el ID de transacción.' });
 
   try {
     const apiRes = await fetch(`${WAYMBESP_BASE}/transactions/info`, {

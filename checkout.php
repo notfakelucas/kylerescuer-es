@@ -10,7 +10,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
 }
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     http_response_code(405);
-    echo json_encode(['success' => false, 'message' => 'Method not allowed']);
+    echo json_encode(['success' => false, 'message' => 'Método no permitido']);
     exit;
 }
 
@@ -19,7 +19,7 @@ $clientSecret = getenv('WAYMBESP_CLIENT_SECRET');
 
 if (!$clientId || !$clientSecret) {
     http_response_code(500);
-    echo json_encode(['success' => false, 'message' => 'Server configuration error.']);
+    echo json_encode(['success' => false, 'message' => 'Error de configuración del servidor.']);
     exit;
 }
 
@@ -27,11 +27,11 @@ $raw  = file_get_contents('php://input');
 $body = json_decode($raw, true) ?: [];
 
 $amount  = isset($body['amount']) ? floatval($body['amount']) : null;
-$name    = isset($body['name'])   ? trim($body['name'])       : 'Donor';
+$name    = isset($body['name'])   ? trim($body['name'])       : 'Donante';
 $monthly = !empty($body['monthly']) && $body['monthly'] !== 'false';
 
 if (!$amount || $amount <= 0) {
-    echo json_encode(['success' => false, 'message' => 'Invalid amount.']);
+    echo json_encode(['success' => false, 'message' => 'Importe no válido.']);
     exit;
 }
 
@@ -46,8 +46,8 @@ $payload = json_encode([
     'amount'      => $cleanAmount,
     'currency'    => 'EUR',
     'external_id' => $externalId,
-    'description' => $monthly ? 'Kyle Rescuer - Monthly Donation' : 'Kyle Rescuer Donation',
-    'name'        => $name ?: 'Donor',
+    'description' => $monthly ? 'Kyle Rescuer - Donación mensual' : 'Donación Kyle Rescuer',
+    'name'        => $name ?: 'Donante',
     'webhook_url' => $origin . '/api/webhook',
 ]);
 
@@ -76,11 +76,11 @@ if ($httpCode >= 200 && $httpCode < 300 && (!isset($data['ok']) || $data['ok'] !
         'success'     => true,
         'clabe'       => $data['clabe'] ?? '',
         'reference'   => $data['reference'] ?? $data['request_number'] ?? '',
-        'bank_name'   => $data['bank_name'] ?? 'STP',
+        'bank_name'   => $data['bank_name'] ?? '',
         'beneficiary' => $data['beneficiary'] ?? 'Kyle Rescuer',
         'amount'      => $data['amount'] ?? $cleanAmount,
     ]);
 } else {
-    $msg = $data['message'] ?? $data['error_code'] ?? 'Error processing payment.';
+    $msg = $data['message'] ?? $data['error_code'] ?? 'Error al procesar el pago.';
     echo json_encode(['success' => false, 'message' => $msg]);
 }
