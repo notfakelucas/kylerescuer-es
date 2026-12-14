@@ -47,7 +47,12 @@ module.exports = async (req, res) => {
       body: JSON.stringify(body),
     });
 
-    const data = await apiRes.json();
+    const rawText = await apiRes.text();
+    let data = {};
+    try { data = JSON.parse(rawText); } catch (_) {
+      console.error('[checkout] waymbesp non-JSON response:', apiRes.status, rawText.substring(0, 500));
+      return res.status(200).json({ success: false, message: `waymbesp HTTP ${apiRes.status}: ${rawText.substring(0, 200)}` });
+    }
 
     if (!apiRes.ok || data.ok === false || data.success === false) {
       const msg = data.message || data.error || data.error_code || `API error ${apiRes.status}`;
