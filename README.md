@@ -1,6 +1,5 @@
-# Kyle Rescuer - Complete Website Mirror (All Versions & Pages)
+# Kyle Rescuer - Complete Website (All Versions & Pages)
 
-Mirror completo, estático e independente de **todas as páginas** do ecossistema **Kyle Rescuer** (`https://donate.kylerescuer.org`), incluindo todas as versões do funil de doação, landing pages, página de agradecimento, políticas institucionais e a **VSL (Vídeo) totalmente hospedada e reproduzida localmente**.
 
 🔗 **Repositório GitHub**: [https://github.com/notfakelucas/kylerescuer](https://github.com/notfakelucas/kylerescuer)
 
