@@ -16,7 +16,18 @@ function normText(value) {
 
 function normEmail(value) {
   const clean = String(value || '').trim().toLowerCase();
-  return clean && clean.includes('@') ? clean : '';
+  return clean.includes('@') && !PLACEHOLDER_EMAIL.test(clean) ? clean : '';
+}
+
+// The checkout fills in placeholders for anonymous donors. Hashing those and
+// sending them to Meta makes every anonymous donor look like the same person.
+const PLACEHOLDER_EMAIL = /^doadoranonimo\d*@gmail\.com$/;
+const PLACEHOLDER_NAMES = new Set(['anónimo', 'anonimo', 'anônimo', 'donante', 'donante anónimo', 'donante anonimo']);
+
+// Meta requires the fbc creation time in milliseconds; the browser fallback
+// builds it in seconds, which Meta reads as a click from 1970.
+function normFbc(value) {
+  return String(value || '').trim().replace(/^(fb\.\d+\.)(\d{10})(\.)/, '$1$2000$3');
 }
 
 function normPhone(value) {
@@ -45,10 +56,15 @@ function normCountry(value) {
 }
 
 function splitName(fullName, firstName, lastName) {
-  let fn = normText(firstName);
-  let ln = normText(lastName);
-  if ((!fn || !ln) && fullName) {
-    const parts = normText(fullName).split(' ').filter(Boolean);
+  const real = (v) => {
+    const clean = normText(v);
+    return PLACEHOLDER_NAMES.has(clean) ? '' : clean;
+  };
+  let fn = real(firstName);
+  let ln = real(lastName);
+  const full = real(fullName);
+  if ((!fn || !ln) && full) {
+    const parts = full.split(' ').filter(Boolean);
     if (!fn && parts.length > 0) fn = parts[0];
     if (!ln && parts.length > 1) ln = parts.slice(1).join(' ');
   }
@@ -98,7 +114,8 @@ function buildUserData(input = {}, req) {
   if (extId) out.external_id = [sha256(extId)];
 
   if (input.fbp) out.fbp = String(input.fbp).trim();
-  if (input.fbc) out.fbc = String(input.fbc).trim();
+  const fbc = normFbc(input.fbc);
+  if (fbc) out.fbc = fbc;
 
   const ip = getClientIp(req, input.client_ip_address);
   if (ip) out.client_ip_address = ip;

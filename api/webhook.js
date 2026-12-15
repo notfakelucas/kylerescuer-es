@@ -65,7 +65,7 @@ module.exports = async (req, res) => {
           ...(ctx.utms && typeof ctx.utms === 'object' ? ctx.utms : {}),
         },
       });
-      console.log('[webhook] meta-capi Purchase:', txId, JSON.stringify(capiRes));
+      console.log('[webhook] meta-capi Purchase:', txId, 'fbc:', Boolean(ctx.fbc), 'fbp:', Boolean(ctx.fbp), JSON.stringify(capiRes));
     }
 
     return res.status(200).json({ received: true });
