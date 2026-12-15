@@ -58,6 +58,7 @@ module.exports = async (req, res) => {
     ua: req.headers['user-agent'],
     url: metaIn.url || req.headers.referer,
     amt: amountNum,
+    utms: metaIn.utms && typeof metaIn.utms === 'object' ? metaIn.utms : undefined,
   });
   const callbackUrl = metaToken
     ? `https://kylerescuerworld.vercel.app/api/webhook?m=${encodeURIComponent(metaToken)}`

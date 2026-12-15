@@ -62,6 +62,7 @@ module.exports = async (req, res) => {
           content_type: 'donation',
           num_items: 1,
           order_id: txId,
+          ...(ctx.utms && typeof ctx.utms === 'object' ? ctx.utms : {}),
         },
       });
       console.log('[webhook] meta-capi Purchase:', txId, JSON.stringify(capiRes));
