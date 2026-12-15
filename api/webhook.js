@@ -1,4 +1,4 @@
-const { sendMetaCapiEvent } = require('./_meta');
+const { sendMetaCapiEvent, decodeMetaContext } = require('./_meta');
 
 const PAID_STATUSES = new Set(['COMPLETED', 'PAID', 'SUCCESS', 'ACCEPTED', 'APPROVED']);
 
@@ -21,20 +21,38 @@ module.exports = async (req, res) => {
       data.transactionId || data.transaction_id || data.id || raw.transactionId || raw.id || ''
     ).trim();
 
-    console.log('[webhook] waymbesp event:', status || 'unknown', txId || 'no-id');
+    let mToken = req.query && req.query.m;
+    if (!mToken && req.url && req.url.includes('?')) {
+      try {
+        mToken = new URL(req.url, 'https://kylerescuerworld.vercel.app').searchParams.get('m');
+      } catch (_) {}
+    }
+    const ctx = decodeMetaContext(mToken);
+
+    console.log('[webhook] waymbesp event:', status || 'unknown', txId || 'no-id', 'hasCtx:', Object.keys(ctx).length > 0);
 
     if (PAID_STATUSES.has(status) && txId) {
-      const amountNum = Number(data.amount ?? data.value ?? raw.amount ?? 0);
+      const amountNum = Number(data.amount ?? data.value ?? raw.amount ?? ctx.amt ?? 0);
       const payer = data.payer || data.customer || raw.payer || raw.customer || {};
-      await sendMetaCapiEvent({
+      const capiRes = await sendMetaCapiEvent({
         eventName: 'Purchase',
         eventId: 'purchase_' + txId,
-        eventSourceUrl: 'https://kylerescuerworld.vercel.app',
+        eventSourceUrl: ctx.url || 'https://kylerescuerworld.vercel.app',
         userData: {
-          ph: payer.phone || data.phone || raw.phone,
-          em: payer.email || data.email || raw.email,
-          name: payer.name || data.name || raw.name,
-          country: 'es',
+          ph: payer.phone || data.phone || raw.phone || ctx.ph,
+          em: payer.email || data.email || raw.email || ctx.em,
+          fn: ctx.fn,
+          ln: ctx.ln,
+          name: (payer.name && payer.name !== 'Donante' ? payer.name : '') || data.name || raw.name || ctx.name,
+          ct: ctx.ct,
+          st: ctx.st,
+          zp: ctx.zp,
+          country: ctx.country || 'es',
+          external_id: ctx.ext,
+          fbp: ctx.fbp,
+          fbc: ctx.fbc,
+          client_ip_address: ctx.ip,
+          client_user_agent: ctx.ua,
         },
         customData: {
           value: Number.isFinite(amountNum) && amountNum > 0 ? amountNum : undefined,
@@ -45,8 +63,8 @@ module.exports = async (req, res) => {
           num_items: 1,
           order_id: txId,
         },
-        req,
       });
+      console.log('[webhook] meta-capi Purchase:', txId, JSON.stringify(capiRes));
     }
 
     return res.status(200).json({ received: true });

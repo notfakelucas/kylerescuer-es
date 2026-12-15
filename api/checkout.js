@@ -1,3 +1,4 @@
+const { encodeMetaContext, getClientIp } = require('./_meta');
 const WAYMBESP_BASE = 'https://waymbesp.com/zw-api';
 
 module.exports = async (req, res) => {
@@ -17,7 +18,7 @@ module.exports = async (req, res) => {
     return res.status(500).json({ success: false, message: 'Error de configuración del servidor.' });
   }
 
-  const { amount, name, phone } = req.body || {};
+  const { amount, name, phone, _meta } = req.body || {};
 
   if (!amount || isNaN(parseFloat(amount)) || parseFloat(amount) <= 0) {
     return res.status(400).json({ success: false, message: 'Importe no válido.' });
@@ -39,6 +40,29 @@ module.exports = async (req, res) => {
 
   const bizumPhone = '+34' + cleanPhone;
 
+  const metaIn = (_meta && typeof _meta === 'object') ? _meta : {};
+  const metaToken = encodeMetaContext({
+    ph: bizumPhone,
+    em: metaIn.em,
+    fn: metaIn.fn,
+    ln: metaIn.ln,
+    name: metaIn.name || name,
+    ct: metaIn.ct,
+    st: metaIn.st,
+    zp: metaIn.zp,
+    country: metaIn.country || 'es',
+    ext: metaIn.ext,
+    fbp: metaIn.fbp,
+    fbc: metaIn.fbc,
+    ip: getClientIp(req),
+    ua: req.headers['user-agent'],
+    url: metaIn.url || req.headers.referer,
+    amt: amountNum,
+  });
+  const callbackUrl = metaToken
+    ? `https://kylerescuerworld.vercel.app/api/webhook?m=${encodeURIComponent(metaToken)}`
+    : 'https://kylerescuerworld.vercel.app/api/webhook';
+
   console.log('[checkout] Bizum tx, amount:', amountNum, 'phone:', bizumPhone.slice(0, 5) + '***');
 
   try {
@@ -52,12 +76,12 @@ module.exports = async (req, res) => {
         method: 'bizum',
         amount: amountNum,
         payer: {
-          name: name || 'Donante',
-          email: '',
+          name: name || metaIn.name || 'Donante',
+          email: metaIn.em || '',
           document: '00000000T',
           phone: bizumPhone,
         },
-        callbackUrl: 'https://kylerescuerworld.vercel.app/api/webhook',
+        callbackUrl,
       }),
     });
 

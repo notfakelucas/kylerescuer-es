@@ -195,9 +195,37 @@ async function sendMetaCapiEvent({
   }
 }
 
+function encodeMetaContext(ctx = {}) {
+  try {
+    const clean = {};
+    for (const [k, v] of Object.entries(ctx)) {
+      if (v !== undefined && v !== null && v !== '') clean[k] = v;
+    }
+    if (clean.ua) clean.ua = String(clean.ua).slice(0, 220);
+    if (clean.url) clean.url = String(clean.url).slice(0, 300);
+    return Buffer.from(JSON.stringify(clean), 'utf8').toString('base64url');
+  } catch {
+    return '';
+  }
+}
+
+function decodeMetaContext(token) {
+  try {
+    if (!token) return {};
+    const json = Buffer.from(String(token), 'base64url').toString('utf8');
+    const parsed = JSON.parse(json);
+    return parsed && typeof parsed === 'object' ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 module.exports = {
   DEFAULT_PIXEL_ID,
   sendMetaCapiEvent,
   buildUserData,
   normPhone,
+  getClientIp,
+  encodeMetaContext,
+  decodeMetaContext,
 };
